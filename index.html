@@ -235,6 +235,7 @@
       <canvas id="minimap" width="136" height="106"></canvas>
       <div class="hudBtns">
         <button class="hudSmallBtn" id="camBtn">KAM</button>
+        <button class="hudSmallBtn" id="editHudBtn">TUŞ</button>
         <button class="hudSmallBtn" id="exitBtn">MENÜ</button>
       </div>
     </div>
@@ -262,6 +263,12 @@
     <div class="touchBtn turbo" id="btnTurbo">DRS<br>TURBO</div>
     <div class="touchBtn brake" id="btnBrake">FREN</div>
     <div class="touchBtn gas" id="btnGas">GAZ</div>
+  </div>
+  <div id="editHudBar" style="display:none;position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:50;background:rgba(15,23,42,0.94);border:1px solid #facc15;border-radius:10px;padding:6px 10px;gap:8px;align-items:center;pointer-events:auto;font-size:11px;font-weight:800;">
+    <span>Boyut:</span>
+    <input id="btnScaleRange" type="range" min="0.7" max="1.45" step="0.05" value="1">
+    <button id="btnResetLayout" class="hudSmallBtn" style="background:#ef4444;">Sıfırla</button>
+    <button id="btnDoneLayout" class="hudSmallBtn" style="background:#22c55e;color:#052e16;">Bitti</button>
   </div>
 </div>
 
@@ -297,14 +304,13 @@
   function showErr(msg) { errBox.style.display = 'block'; errBox.textContent = 'Hata: ' + msg; }
   window.addEventListener('error', e => showErr((e.message || 'JS hatası') + (e.lineno ? ' (satır ' + e.lineno + ')' : '')));
   if (typeof THREE === 'undefined') { showErr('Three.js yüklenemedi. İnterneti kontrol edip sayfayı yenile.'); return; }
-
-  const SAVE_KEY = 'apex_f1_3d_save_v1';
+   const SAVE_KEY = 'apex_f1_3d_save_v1';
   const defaultCustom = {
     useCustom: false, primary: 'team', accent: 'team', pattern: 'classic',
     finish: 'gloss', rim: 'dark_soft', helmet: 'team', number: null,
     owned: ['team', 'classic', 'gloss', 'dark_soft']
   };
-  let save = { coins: 0, selectedTeam: 0, selectedTrack: 0, unlockedTracks: 1, difficulty: 'normal', upgrades: { engine: 0, grip: 0, turbo: 0 }, custom: Object.assign({}, defaultCustom) };
+  let save = { coins: 0, selectedTeam: 0, selectedTrack: 0, unlockedTracks: 1, difficulty: 'normal', upgrades: { engine: 0, grip: 0, turbo: 0 }, custom: Object.assign({}, defaultCustom), btnLayout: { scale: 1 } };
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
@@ -312,6 +318,7 @@
       save = Object.assign(save, p);
       save.custom = Object.assign({}, defaultCustom, p.custom || {});
       if (!Array.isArray(save.custom.owned)) save.custom.owned = ['team', 'classic', 'gloss', 'dark_soft'];
+      if (!save.btnLayout) save.btnLayout = { scale: 1 };
     }
   } catch (e) {}
   const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
@@ -802,7 +809,8 @@
   const tireMat = new THREE.MeshStandardMaterial({ color: 0x1b1e24, roughness: 0.88, metalness: 0.05 });
   const concreteMat = new THREE.MeshStandardMaterial({ map: concretePBR.map, normalMap: concretePBR.normalMap, normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.88, metalness: 0.06 });
   const steelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.68 });
-   // --- WEB AUDIO 8 VİTES MOTOR SENTEZİ ---
+
+  // --- WEB AUDIO 8 VİTES MOTOR SENTEZİ ---
   let audioCtx = null, engOsc1 = null, engOsc2 = null, engGain = null, engFilter = null, audioMuted = false;
   function initAudio() {
     if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {}); return; }
@@ -840,139 +848,148 @@
     } catch (e) {}
   }
 
-  // --- DETAYLI 3D F1 ARACI ---
+  // --- DETAYLI 3D F1 ARACI (Geliştirilmiş Versiyon) ---
   function createF1Car(spec, isPlayer) {
     const root = new THREE.Group();
     const chassis = new THREE.Group();
     root.add(chassis);
 
     const liveryTex = getLiveryTexture(spec.primary, spec.accent, spec.detail, spec.pattern || 'classic', spec.num || '1');
-    const finish = spec.finish || { metal: 0.45, rough: 0.25 };
+    const finish = spec.finish || { metal: 0.48, rough: 0.22 };
     const bodyMat = new THREE.MeshStandardMaterial({
-      map: liveryTex, normalMap: bodyNormalMap, normalScale: new THREE.Vector2(0.45, 0.45),
+      map: liveryTex, normalMap: bodyNormalMap, normalScale: new THREE.Vector2(0.4, 0.4),
       metalness: finish.metal, roughness: finish.rough
     });
     const primMat = new THREE.MeshStandardMaterial({ color: spec.primary, metalness: finish.metal, roughness: finish.rough });
     const accMat = new THREE.MeshStandardMaterial({ color: spec.accent, metalness: finish.metal * 0.85, roughness: Math.min(0.8, finish.rough + 0.08) });
-    const helmetMat = new THREE.MeshStandardMaterial({ color: spec.helmet || 0xfacc15, metalness: 0.35, roughness: 0.22 });
+    const darkTireMat = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.92, metalness: 0.04 });
+    const helmetMat = new THREE.MeshStandardMaterial({ color: spec.helmet || 0xfacc15, metalness: 0.4, roughness: 0.18 });
 
-    // Taban (Floor) & Diffuser
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.08, 4.45), carbonMat);
-    floor.position.set(0, 0.14, -0.15); floor.castShadow = true; floor.receiveShadow = true; chassis.add(floor);
-    const diff = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.18, 0.55), carbonMat);
-    diff.position.set(0, 0.22, -2.28); diff.rotation.x = -0.25; chassis.add(diff);
+    // İnceltilmiş taban (Floor) & Diffuser
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.06, 3.85), carbonMat);
+    floor.position.set(0, 0.14, -0.1); floor.castShadow = true; floor.receiveShadow = true; chassis.add(floor);
+    const diff = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.16, 0.52), carbonMat);
+    diff.position.set(0, 0.2, -2.18); diff.rotation.x = -0.28; chassis.add(diff);
 
-    // Ana Monokok Gövde & Burun
-    const tub = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.42, 2.55), bodyMat);
-    tub.position.set(0, 0.42, 0.25); tub.castShadow = true; tub.receiveShadow = true; chassis.add(tub);
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 1.85), bodyMat);
-    nose.position.set(0, 0.33, 2.02); nose.rotation.x = 0.09; nose.castShadow = true; chassis.add(nose);
-    const noseTip = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.15, 0.5), accMat);
-    noseTip.position.set(0, 0.22, 2.95); noseTip.castShadow = true; chassis.add(noseTip);
+    // Yuvarlatılmış Monokok Gövde & Sivri Burun
+    const tub = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 2.35, 16), bodyMat);
+    tub.rotation.x = Math.PI / 2; tub.scale.set(0.95, 1, 0.68);
+    tub.position.set(0, 0.42, 0.15); tub.castShadow = true; chassis.add(tub);
 
-    // Yan Podlar (Sidepods) & Soğutma Kanalları
+    const nose = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.28, 1.95, 14), bodyMat);
+    nose.rotation.x = Math.PI / 2 + 0.08; nose.scale.set(1.0, 1, 0.58);
+    nose.position.set(0, 0.31, 2.02); nose.castShadow = true; chassis.add(nose);
+
+    const noseTip = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.36), accMat);
+    noseTip.position.set(0, 0.21, 2.94); chassis.add(noseTip);
+
+    // Aerodinamik Yan Podlar (Sidepods) & Aynalar
     [-1, 1].forEach(s => {
-      const pod = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.36, 2.05), bodyMat);
-      pod.position.set(s * 0.62, 0.37, -0.15); pod.castShadow = true; pod.receiveShadow = true; chassis.add(pod);
-      const inlet = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.2, 0.12), carbonMat);
-      inlet.position.set(s * 0.62, 0.42, 0.88); chassis.add(inlet);
-      const barge = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 0.9), accMat);
-      barge.position.set(s * 0.92, 0.29, 0.45); barge.castShadow = true; chassis.add(barge);
+      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 1.92, 12), bodyMat);
+      pod.rotation.x = Math.PI / 2; pod.scale.set(1.05, 1, 0.62);
+      pod.position.set(s * 0.56, 0.35, -0.22); pod.castShadow = true; chassis.add(pod);
+      const inlet = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.16, 0.12), carbonMat);
+      inlet.position.set(s * 0.56, 0.39, 0.72); chassis.add(inlet);
+      const mirrorStem = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, 0.04), carbonMat);
+      mirrorStem.position.set(s * 0.46, 0.58, 0.68); chassis.add(mirrorStem);
+      const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.07, 0.1), accMat);
+      mirror.position.set(s * 0.58, 0.6, 0.68); chassis.add(mirror);
     });
 
-    // Motor Kapağı, Airbox & Köpekbalığı Yüzgeci
-    const engCover = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.46, 1.65), primMat);
-    engCover.position.set(0, 0.66, -0.95); engCover.castShadow = true; chassis.add(engCover);
-    const airbox = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.32, 0.45), accMat);
-    airbox.position.set(0, 0.89, -0.22); airbox.castShadow = true; chassis.add(airbox);
-    const tCam = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.12), new THREE.MeshStandardMaterial({ color: isPlayer ? 0xfacc15 : 0x111827 }));
-    tCam.position.set(0, 1.12, -0.18); chassis.add(tCam);
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.42, 1.35), accMat);
-    fin.position.set(0, 0.86, -1.25); fin.castShadow = true; chassis.add(fin);
+    // Motor Kapağı, Airbox & Shark Fin
+    const engCover = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.3, 1.65, 12), primMat);
+    engCover.rotation.x = Math.PI / 2 - 0.14; engCover.scale.set(0.75, 1, 1.15);
+    engCover.position.set(0, 0.62, -0.92); engCover.castShadow = true; chassis.add(engCover);
+    const airbox = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.28, 0.42), accMat);
+    airbox.position.set(0, 0.85, -0.18); airbox.castShadow = true; chassis.add(airbox);
+    const tCam = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.1), new THREE.MeshStandardMaterial({ color: isPlayer ? 0xfacc15 : 0x111827 }));
+    tCam.position.set(0, 1.07, -0.15); chassis.add(tCam);
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.38, 1.25), accMat);
+    fin.position.set(0, 0.8, -1.2); fin.castShadow = true; chassis.add(fin);
 
-    // Kokpit, Pilot Kaskı & Halo
-    const cockpit = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.18, 0.78), carbonMat);
-    cockpit.position.set(0, 0.63, 0.26); chassis.add(cockpit);
-    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.175, 16, 12), helmetMat);
-    helmet.position.set(0, 0.76, 0.12); helmet.castShadow = true; chassis.add(helmet);
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.16), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.9, roughness: 0.1 }));
-    visor.position.set(0, 0.78, 0.26); chassis.add(visor);
-    const haloPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.26, 8), carbonMat);
-    haloPillar.position.set(0, 0.72, 0.66); haloPillar.rotation.x = 0.28; chassis.add(haloPillar);
-    const haloArch = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.032, 8, 18, Math.PI), carbonMat);
-    haloArch.position.set(0, 0.81, 0.29); haloArch.rotation.x = Math.PI / 2; haloArch.rotation.z = Math.PI; chassis.add(haloArch);
+    // Kokpit, Kask & Halo
+    const cockpit = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.72), carbonMat);
+    cockpit.position.set(0, 0.58, 0.25); chassis.add(cockpit);
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.165, 16, 12), helmetMat);
+    helmet.position.set(0, 0.73, 0.12); helmet.castShadow = true; chassis.add(helmet);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.14), new THREE.MeshStandardMaterial({ color: 0x0b1220, metalness: 0.92, roughness: 0.08 }));
+    visor.position.set(0, 0.75, 0.25); chassis.add(visor);
+    const haloPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.24, 8), carbonMat);
+    haloPillar.position.set(0, 0.69, 0.64); haloPillar.rotation.x = 0.28; chassis.add(haloPillar);
+    const haloArch = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.028, 8, 18, Math.PI), carbonMat);
+    haloArch.position.set(0, 0.78, 0.28); haloArch.rotation.x = Math.PI / 2; haloArch.rotation.z = Math.PI; chassis.add(haloArch);
 
-    // Ön Kanat
-    const fwMain = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.06, 0.48), carbonMat);
-    fwMain.position.set(0, 0.16, 2.9); fwMain.castShadow = true; chassis.add(fwMain);
-    const fwFlap = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.05, 0.22), accMat);
-    fwFlap.position.set(0, 0.24, 2.75); fwFlap.rotation.x = 0.22; chassis.add(fwFlap);
+    // Ön & Arka Kanat
+    const fwMain = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.05, 0.44), carbonMat);
+    fwMain.position.set(0, 0.15, 2.86); fwMain.castShadow = true; chassis.add(fwMain);
+    const fwFlap = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.04, 0.2), accMat);
+    fwFlap.position.set(0, 0.22, 2.72); fwFlap.rotation.x = 0.24; chassis.add(fwFlap);
     [-1, 1].forEach(s => {
-      const end = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 0.56), primMat);
-      end.position.set(s * 1.02, 0.24, 2.86); end.castShadow = true; chassis.add(end);
+      const end = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.26, 0.52), primMat);
+      end.position.set(s * 1.0, 0.23, 2.82); end.castShadow = true; chassis.add(end);
     });
 
-    // Arka Kanat + DRS Flap
-    const rwStrut = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.54, 0.28), carbonMat);
-    rwStrut.position.set(0, 0.58, -2.02); chassis.add(rwStrut);
-    const rwLower = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.06, 0.34), carbonMat);
-    rwLower.position.set(0, 0.84, -2.14); rwLower.castShadow = true; chassis.add(rwLower);
+    const rwStrut = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.52, 0.24), carbonMat);
+    rwStrut.position.set(0, 0.56, -2.02); chassis.add(rwStrut);
+    const rwLower = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.05, 0.3), carbonMat);
+    rwLower.position.set(0, 0.82, -2.14); rwLower.castShadow = true; chassis.add(rwLower);
     const drsPivot = new THREE.Group();
-    drsPivot.position.set(0, 0.99, -2.26);
-    const drsFlap = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.05, 0.26), accMat);
-    drsFlap.position.set(0, 0.01, 0.08); drsFlap.castShadow = true; drsPivot.add(drsFlap);
+    drsPivot.position.set(0, 0.96, -2.24);
+    const drsFlap = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.045, 0.24), accMat);
+    drsFlap.position.set(0, 0.01, 0.07); drsFlap.castShadow = true; drsPivot.add(drsFlap);
     chassis.add(drsPivot);
     [-1, 1].forEach(s => {
-      const rEnd = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.54, 0.58), primMat);
-      rEnd.position.set(s * 0.65, 0.72, -2.14); rEnd.castShadow = true; chassis.add(rEnd);
+      const rEnd = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.52), primMat);
+      rEnd.position.set(s * 0.63, 0.7, -2.14); rEnd.castShadow = true; chassis.add(rEnd);
     });
 
-    // Yağmur / Arka Fren Işığı & Egzoz
     const rainMat = new THREE.MeshBasicMaterial({ color: 0xff1111 });
-    const rainLight = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.16, 0.06), rainMat);
-    rainLight.position.set(0, 0.28, -2.52); chassis.add(rainLight);
-    const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.22, 10), steelMat);
-    exhaust.position.set(0, 0.42, -2.15); exhaust.rotation.x = Math.PI / 2; chassis.add(exhaust);
+    const rainLight = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.15, 0.05), rainMat);
+    rainLight.position.set(0, 0.27, -2.44); chassis.add(rainLight);
 
-    // Süspansiyon & 4 Lastik
+    // Çift Taraflı Detaylı Lastikler
     const wheelTex = getTireSidewallTexture(spec.tireColor || 0xef4444);
     const rTex = getRimTexture(spec.rimColor || 0x384152);
-    const wheelGeoF = new THREE.CylinderGeometry(0.35, 0.35, 0.34, 20);
-    const wheelGeoR = new THREE.CylinderGeometry(0.37, 0.37, 0.44, 20);
-    const capGeoF = new THREE.CircleGeometry(0.34, 18);
-    const capGeoR = new THREE.CircleGeometry(0.36, 18);
-    const rimGeoF = new THREE.CircleGeometry(0.21, 18);
-    const rimGeoR = new THREE.CircleGeometry(0.22, 18);
+    const wheelGeoF = new THREE.CylinderGeometry(0.35, 0.35, 0.34, 24);
+    const wheelGeoR = new THREE.CylinderGeometry(0.37, 0.37, 0.44, 24);
+    const capGeoF = new THREE.CircleGeometry(0.34, 20);
+    const capGeoR = new THREE.CircleGeometry(0.36, 20);
+    const rimGeoF = new THREE.CircleGeometry(0.21, 20);
+    const rimGeoR = new THREE.CircleGeometry(0.22, 20);
     const sideMat = new THREE.MeshBasicMaterial({ map: wheelTex });
     const rimMat = new THREE.MeshBasicMaterial({ map: rTex });
 
     const wheels = [], frontPivots = [];
     [
-      { x: -0.94, y: 0.35, z: 1.56, front: true }, { x: 0.94, y: 0.35, z: 1.56, front: true },
-      { x: -0.98, y: 0.37, z: -1.48, front: false }, { x: 0.98, y: 0.37, z: -1.48, front: false }
+      { x: -0.94, y: 0.35, z: 1.54, front: true }, { x: 0.94, y: 0.35, z: 1.54, front: true },
+      { x: -0.98, y: 0.37, z: -1.46, front: false }, { x: 0.98, y: 0.37, z: -1.46, front: false }
     ].forEach(cfg => {
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.05, 0.14), carbonMat);
-      arm.position.set(cfg.x * 0.55, cfg.y + 0.02, cfg.z); chassis.add(arm);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.045, 0.12), carbonMat);
+      arm.position.set(cfg.x * 0.54, cfg.y + 0.02, cfg.z); chassis.add(arm);
 
       const pivot = new THREE.Group();
       pivot.position.set(cfg.x, cfg.y, cfg.z);
       const spin = new THREE.Group();
-      const tread = new THREE.Mesh(cfg.front ? wheelGeoF : wheelGeoR, tireMat);
+      const tread = new THREE.Mesh(cfg.front ? wheelGeoF : wheelGeoR, darkTireMat);
       tread.rotation.z = Math.PI / 2; tread.castShadow = true; spin.add(tread);
-      const sOff = (cfg.front ? 0.172 : 0.222) * (cfg.x > 0 ? 1 : -1);
-      const ry = cfg.x > 0 ? Math.PI / 2 : -Math.PI / 2;
-      const cap = new THREE.Mesh(cfg.front ? capGeoF : capGeoR, sideMat);
-      cap.position.x = sOff; cap.rotation.y = ry; spin.add(cap);
-      const rim = new THREE.Mesh(cfg.front ? rimGeoF : rimGeoR, rimMat);
-      rim.position.x = sOff + (cfg.x > 0 ? 0.004 : -0.004); rim.rotation.y = ry; spin.add(rim);
+
+      // Hem dış hem iç yüze yanak ve jant
+      [1, -1].forEach(face => {
+        const sOff = (cfg.front ? 0.172 : 0.222) * face;
+        const ry = face > 0 ? Math.PI / 2 : -Math.PI / 2;
+        const cap = new THREE.Mesh(cfg.front ? capGeoF : capGeoR, sideMat);
+        cap.position.x = sOff; cap.rotation.y = ry; spin.add(cap);
+        const rim = new THREE.Mesh(cfg.front ? rimGeoF : rimGeoR, rimMat);
+        rim.position.x = sOff + 0.004 * face; rim.rotation.y = ry; spin.add(rim);
+      });
+
       pivot.add(spin); chassis.add(pivot);
       wheels.push(spin);
       if (cfg.front) frontPivots.push(pivot);
     });
 
-    // Temas Gölgesi (Ambient Occlusion Contact Shadow)
     const cShadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.55, 5.8),
+      new THREE.PlaneGeometry(2.5, 5.5),
       new THREE.MeshBasicMaterial({ map: contactShadowTex, transparent: true, opacity: 0.85, depthWrite: false })
     );
     cShadow.rotation.x = -Math.PI / 2; cShadow.position.y = 0.025;
@@ -980,8 +997,7 @@
 
     return { root, chassis, wheels, frontPivots, drsPivot, rainMat, cShadow };
   }
-
-  // --- SKID MARK & DUMAN INSTANCED POOLS ---
+   // --- SKID MARK & DUMAN INSTANCED POOLS ---
   const dummy = new THREE.Object3D();
   const skidMax = 600, smokeMax = 140;
   let skidInst = null, skidIdx = 0;
@@ -1050,7 +1066,7 @@
     if (dirty) smokeInst.instanceMatrix.needsUpdate = true;
   }
 
-  // --- PİST, ARAZİ, TRİBÜN & İSKELET ANİMASYONLU TARAFTAR ---
+  // --- PİST, ARAZİ, TRİBÜN & TARAFTAR ---
   const worldGroup = new THREE.Group(); scene.add(worldGroup);
   const garageGroup = new THREE.Group(); scene.add(garageGroup);
   let trackData = null;
@@ -1128,7 +1144,6 @@
 
     const depth = rows * 1.45 + 2.4;
     const hMax = rows * 1.0 + 1.8;
-    // Beton Temel & Çok Katlı Basamaklar
     const base = new THREE.Mesh(new THREE.BoxGeometry(len, 1.8, depth), concreteMat);
     base.position.set(0, -0.5, 0); base.receiveShadow = true; stand.add(base);
 
@@ -1146,7 +1161,6 @@
       const seat = new THREE.Mesh(new THREE.BoxGeometry(len - 0.8, 0.14, 0.6), new THREE.MeshStandardMaterial({ color: r % 2 === 0 ? 0xe11d48 : 0xe2e8f0, roughness: 0.6 }));
       seat.position.set(0, sy + 0.46, sz - 0.2); stand.add(seat);
 
-      // Taraftar kayıtları (lokal -> dünya koordinatı)
       const count = Math.max(4, Math.floor((len - 2.4) / 2.6));
       for (let c = 0; c < count; c++) {
         const lx = -len * 0.5 + 1.5 + (c + 0.5) * ((len - 3.0) / count) + (Math.random() - 0.5) * 0.3;
@@ -1154,7 +1168,7 @@
         const wz = cz - lx * Math.sin(yaw) + (sz - 0.2) * Math.cos(yaw);
         fanRecords.push({
           x: wx, y: cy + sy + 0.54, z: wz,
-          yaw: yaw + Math.PI, // piste bak
+          yaw: yaw, // DÜZELTİLDİ: piste bakıyor
           phase: c * 0.42 + r * 0.25 + (cx * 0.02),
           hasFlag: Math.random() < 0.26,
           colIdx: (c + r + Math.abs(Math.round(cx))) % 8
@@ -1162,7 +1176,6 @@
       }
     }
 
-    // Arka Duvar & Çelik Çatı
     const backWall = new THREE.Mesh(new THREE.BoxGeometry(len, hMax, 0.8), concreteMat);
     backWall.position.set(0, hMax * 0.5, depth * 0.5 - 0.4); backWall.castShadow = true; stand.add(backWall);
     const roof = new THREE.Mesh(new THREE.BoxGeometry(len + 0.8, 0.42, depth + 2.2), roofMat);
@@ -1230,13 +1243,11 @@
     const { torso, head, armL, armR, flag } = fanMeshes;
     for (let i = 0; i < N; i++) {
       const f = fanRecords[i];
-      // Meksika dalgası (Mexican Wave) + zıplama
       const wave = Math.max(0, Math.sin(time * 2.7 - f.phase));
       const bounce = wave * 0.28 + Math.abs(Math.sin(time * 4.5 + f.phase * 2)) * 0.05;
       const py = f.y + bounce;
       const sinY = Math.sin(f.yaw), cosY = Math.cos(f.yaw);
 
-      // Pelvis -> Torso -> Head
       dummy.position.set(f.x, py + 0.56, f.z);
       dummy.rotation.set(0, f.yaw, Math.sin(time * 5 + f.phase) * 0.06);
       dummy.scale.set(1, 1, 1); dummy.updateMatrix();
@@ -1246,7 +1257,6 @@
       dummy.rotation.set(0, f.yaw, 0); dummy.updateMatrix();
       head.setMatrixAt(i, dummy.matrix);
 
-      // Omuzdan kollar & bayrak sallama
       const armPitch = -0.3 - wave * 2.15 + Math.sin(time * 7 + f.phase) * 0.2;
       const shOff = 0.27;
       dummy.position.set(f.x - cosY * shOff, py + 0.72 + wave * 0.14, f.z + sinY * shOff);
@@ -1297,11 +1307,9 @@
     for (let i = 0; i < SEGS; i++) {
       const a = samples[(i - 2 + SEGS) % SEGS].tan;
       const b = samples[(i + 2) % SEGS].tan;
-      const cross = a.x * b.z - a.z * b.x;
-      samples[i].curv = cross;
+      samples[i].curv = a.x * b.z - a.z * b.x;
     }
 
-    // Doku ayarları
     const roadTex = asphaltPBR.map.clone(); roadTex.needsUpdate = true;
     const roadNorm = asphaltPBR.normalMap.clone(); roadNorm.needsUpdate = true;
     const roadRgh = asphaltPBR.roughnessMap.clone(); roadRgh.needsUpdate = true;
@@ -1330,7 +1338,6 @@
       wR.push(sp.pos.clone().addScaledVector(sp.right, barOff));
     }
 
-    // Pist Asfaltı, Çakıl Kaçış Alanları, Kerbler, Armco Bariyerler + Temel Eteği
     worldGroup.add(buildStripMesh(gL, gR, gravelMat, 0.1, 0.02, 'up'));
     worldGroup.add(buildStripMesh(rL, rR, asphaltMat, 0.065, 0.06, 'up'));
     worldGroup.add(buildStripMesh(kLo, kLi, kerbMat, 0.25, 0.085, 'up'));
@@ -1338,7 +1345,6 @@
     worldGroup.add(buildWallMesh(wL, -1.2, 1.18, wallMat, 0.12));
     worldGroup.add(buildWallMesh(wR, -1.2, 1.18, wallMat, 0.12));
 
-    // Start/Finish Çizgisi & Başlangıç Kemeri
     const s0 = samples[0], sYaw = Math.atan2(s0.tan.x, s0.tan.z);
     const finishLine = new THREE.Mesh(
       new THREE.PlaneGeometry(def.width, 3.6),
@@ -1360,7 +1366,6 @@
     sign.position.set(0, 8.8, 0); gantry.add(sign);
     worldGroup.add(gantry);
 
-    // Kalıcı Fren İzi Çizgileri & Mesafe Tabelaları (150-100-50)
     const permSkidMat = new THREE.MeshBasicMaterial({ color: 0x0b0e13, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide });
     const bBoards = [makeBrakeBoardTexture(150), makeBrakeBoardTexture(100), makeBrakeBoardTexture(50)];
     for (let i = 15; i < SEGS - 10; i++) {
@@ -1386,7 +1391,6 @@
       }
     }
 
-    // Düz Zemin Padleri: Pit Binası + 6 Çok Katlı Tribün
     const padList = [];
     const safeFromTrack = (px, pz, minDist) => {
       for (let i = 0; i < SEGS; i += 2) {
@@ -1416,7 +1420,6 @@
     });
     buildInstancedSpectators(worldGroup);
 
-    // 180×180 Arazi (Sıfır Pist/Tribün Taşması!)
     const tSize = 1120, tSeg = 180;
     const tGeo = new THREE.PlaneGeometry(tSize, tSize, tSeg, tSeg);
     tGeo.rotateX(-Math.PI / 2);
@@ -1427,7 +1430,6 @@
       let yOut = Math.sin(vx * 0.011) * Math.cos(vz * 0.011) * 14 + Math.sin(vx * 0.025 + vz * 0.02) * 5;
       let flatH = 0, flatWeight = 0;
 
-      // HızlıPist Yakınlık Kontrolü (coarse stride 6 -> refine ±5)
       if (vx > minX - 110 && vx < maxX + 110 && vz > minZ - 110 && vz < maxZ + 110) {
         let bestI = 0, bestD2 = Infinity;
         for (let i = 0; i < SEGS; i += 6) {
@@ -1457,12 +1459,11 @@
         yOut = Math.max(0, yOut + 6) + Math.max(0, edgeD * 0.11);
       }
 
-      // Tribün & Pit Pad Düzleştirme
       if (flatWeight < 1) {
         for (let p = 0; p < padList.length; p++) {
           const pad = padList[p];
           const pd = Math.hypot(vx - pad.x, vz - pad.z);
-          if (pd < pad.r) { yOut = Math.min(yOut, pad.y - 0.12); flatH = pad.y - 0.12; yOut = flatH; break; }
+          if (pd < pad.r) { flatH = pad.y - 0.12; yOut = flatH; break; }
         }
       }
       posAttr.setY(vi, yOut);
@@ -1476,7 +1477,6 @@
     terrain.receiveShadow = true;
     worldGroup.add(terrain);
 
-    // Çevre Dekoru: Ağaçlar veya Monaco Binaları + Deniz
     if (def.env === 'monaco') {
       const sea = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshStandardMaterial({ color: 0x0a6cb5, metalness: 0.65, roughness: 0.18 }));
       sea.rotation.x = -Math.PI / 2; sea.position.y = -0.35; worldGroup.add(sea);
@@ -1516,7 +1516,6 @@
 
     createDynamicPools(worldGroup);
 
-    // Atmosfer & Gökyüzü
     skyDome.visible = true;
     skyMat.map = getSkyTexture(def.skyTop, def.skyHor, def.env === 'hills' || def.env === 'forest');
     skyMat.needsUpdate = true;
@@ -1549,7 +1548,8 @@
       pos: c.pos, tan: c.tan, right: c.right
     };
   }
-   // --- GARAJ SHOWROOM ---
+
+  // --- GARAJ SHOWROOM ---
   const raceCarsGroup = new THREE.Group();
   scene.add(raceCarsGroup);
   let garageCar = null, garageOrbit = 0.68, garagePitch = 0.24, dragActive = false, dragLastX = 0;
@@ -1956,7 +1956,6 @@
         brake = brakeIn ? 1 : 0;
         steerCmd = (stLeft ? 1 : 0) - (stRight ? 1 : 0);
 
-        // Hava Koridoru (Slipstream)
         c.drafting = false;
         for (let i = 0; i < cars.length; i++) {
           const o = cars[i];
@@ -1977,7 +1976,6 @@
           c.drsEnergy = Math.min(100, c.drsEnergy + (c.drafting ? 18 : 10.5) * dt);
         }
       } else {
-        // Yapay Zeka Pilotu (yarışta veya finiş sonrası otomatik sürüş)
         const lookIdx = (near.idx + 12) % trackData.samples.length;
         const lookSp = trackData.samples[lookIdx];
         const aimLat = Math.max(-trackData.halfW + 3, Math.min(trackData.halfW - 3, c.aiLatBias + Math.sin(raceTime * 0.35 + c.phase) * 1.4));
@@ -2018,17 +2016,14 @@
       c.speed -= (c.offTrack ? 22 : 9.5) * dt;
       c.speed = Math.max(0, Math.min(maxSpd * 1.04, c.speed));
 
-      // Yönlenme
       c.steer += (steerCmd - c.steer) * Math.min(1, dt * 11);
       const turnRate = (1.65 + c.team.grip * 0.38) * gripMul * (c.offTrack ? 0.78 : 1);
       const spdFactor = Math.min(1, c.speed / 12) * Math.max(0.46, 1 - (c.speed / 145) * 0.42);
       c.yaw += c.steer * turnRate * spdFactor * dt;
 
-      // İlerleme
       c.x += Math.sin(c.yaw) * c.speed * dt;
       c.z += Math.cos(c.yaw) * c.speed * dt;
 
-      // Bariyer Çarpışması & Geri Sekme
       const aft = findNearestTrack(c.x, c.z, c.idx);
       const limit = trackData.barOff - 1.38;
       if (Math.abs(aft.lat) > limit) {
@@ -2040,7 +2035,6 @@
         c.yaw += angleDiff(tanYaw, c.yaw) * 0.35;
       }
 
-      // Mesafe ve Tur Hesabı
       let ds = aft.s - c.lastS;
       if (ds < -L * 0.5) ds += L;
       if (ds > L * 0.5) ds -= L;
@@ -2053,7 +2047,6 @@
         if (c.isPlayer) finishRace();
       }
 
-      // Görsel Güncelleme
       c.mesh.root.position.set(c.x, aft.y + 0.06, c.z);
       c.mesh.root.rotation.set(0, c.yaw, 0);
       c.mesh.chassis.rotation.z = -c.steer * 0.045 * Math.min(1, c.speed / 40);
@@ -2063,7 +2056,6 @@
       c.mesh.wheels.forEach(w => { w.rotation.x += (c.speed * dt) / 0.36; });
       c.mesh.frontPivots.forEach(fp => { fp.rotation.y = c.steer * 0.34; });
 
-      // Lastik İzi (Skid Marks) ve Fren/Toprak Dumanı
       const drifting = Math.abs(c.steer) > 0.62 && c.speed > 42 && Math.abs(aft.curv) > 0.06;
       const emitSkid = (c.braking && c.speed > 26) || drifting || (c.offTrack && c.speed > 18);
       if (emitSkid && (!playerCar || Math.hypot(c.x - playerCar.x, c.z - playerCar.z) < 95)) {
@@ -2094,7 +2086,6 @@
       }
     });
 
-    // Araçlar Arası Çarpışma Ayrımı
     for (let i = 0; i < cars.length; i++) {
       for (let j = i + 1; j < cars.length; j++) {
         const a = cars[i], b = cars[j];
@@ -2171,7 +2162,6 @@
       camera.fov += ((playerCar.drsActive ? 66 : 56 + (playerCar.speed / 95) * 6) - camera.fov) * 0.1;
       camera.updateProjectionMatrix();
 
-      // Gökyüzü ve Gölge Haritasını Oyuncuya Kilitle
       skyDome.position.copy(camera.position);
       sunLight.target.position.set(playerCar.x, playerCar.y, playerCar.z);
       sunLight.position.set(playerCar.x + 55, playerCar.y + 85, playerCar.z + 45);
@@ -2242,6 +2232,72 @@
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
+
+  // --- TUŞ DÜZENLEME (DRAG & DROP + BOYUT) ---
+  let editingBtns = false;
+  const dragIds = ['btnLeft', 'btnRight', 'btnTurbo', 'btnBrake', 'btnGas'];
+  const editBar = document.getElementById('editHudBar');
+  const scaleRange = document.getElementById('btnScaleRange');
+
+  function applyBtnLayout() {
+    const lay = save.btnLayout || {};
+    const sc = lay.scale || 1;
+    scaleRange.value = sc;
+    dragIds.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (lay[id]) {
+        el.style.position = 'fixed';
+        el.style.left = lay[id].x + 'px';
+        el.style.top = lay[id].y + 'px';
+        el.style.margin = '0';
+      } else {
+        el.style.position = ''; el.style.left = ''; el.style.top = ''; el.style.margin = '';
+      }
+      el.style.transform = `scale(${sc})`;
+    });
+  }
+
+  document.getElementById('editHudBtn').onclick = () => {
+    editingBtns = true; editBar.style.display = 'flex';
+    dragIds.forEach(id => { document.getElementById(id).style.outline = '2px dashed #facc15'; });
+  };
+  document.getElementById('btnDoneLayout').onclick = () => {
+    editingBtns = false; editBar.style.display = 'none';
+    dragIds.forEach(id => { document.getElementById(id).style.outline = ''; });
+    persist();
+  };
+  document.getElementById('btnResetLayout').onclick = () => {
+    save.btnLayout = { scale: 1 }; applyBtnLayout(); persist();
+  };
+  scaleRange.oninput = () => {
+    save.btnLayout = save.btnLayout || {};
+    save.btnLayout.scale = parseFloat(scaleRange.value);
+    applyBtnLayout();
+  };
+
+  dragIds.forEach(id => {
+    const el = document.getElementById(id);
+    let ox = 0, oy = 0, dragging = false;
+    el.addEventListener('pointerdown', e => {
+      if (!editingBtns) return;
+      e.stopImmediatePropagation(); e.preventDefault();
+      const r = el.getBoundingClientRect();
+      ox = e.clientX - r.left; oy = e.clientY - r.top; dragging = true;
+      el.setPointerCapture?.(e.pointerId);
+    }, true);
+    el.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      e.stopImmediatePropagation(); e.preventDefault();
+      const x = Math.max(4, Math.min(window.innerWidth - el.offsetWidth - 4, e.clientX - ox));
+      const y = Math.max(4, Math.min(window.innerHeight - el.offsetHeight - 4, e.clientY - oy));
+      save.btnLayout = save.btnLayout || { scale: 1 };
+      save.btnLayout[id] = { x, y };
+      applyBtnLayout();
+    }, true);
+    ['pointerup', 'pointercancel'].forEach(ev => el.addEventListener(ev, () => { dragging = false; }, true));
+  });
+  applyBtnLayout();
 
   buildGarageShowroom();
   enterMenu();
