@@ -170,6 +170,22 @@
 </head>
 <body>
 
+<div id="codeGate" style="position:fixed;inset:0;z-index:100000;background:rgba(8,12,22,0.96);display:flex;align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#0f172a;border:1px solid #facc15;border-radius:14px;padding:20px;max-width:320px;width:100%;text-align:center;color:#f8fafc;">
+    <h2 style="font-size:18px;margin-bottom:8px;color:#facc15;">APEX F1 3D</h2>
+    <p style="font-size:12px;color:#cbd5e1;margin-bottom:14px;">Sınırsız para kodunu biliyor musun?</p>
+    <div id="codeChoices" style="display:flex;gap:8px;justify-content:center;">
+      <button id="btnKnowCode" style="flex:1;padding:9px;border:none;border-radius:8px;background:#22c55e;color:#052e16;font-weight:900;cursor:pointer;">Kodu Biliyorum</button>
+      <button id="btnNoCode" style="flex:1;padding:9px;border:none;border-radius:8px;background:#334155;color:#fff;font-weight:800;cursor:pointer;">Bilmiyorum</button>
+    </div>
+    <div id="codeInputWrap" style="display:none;margin-top:12px;">
+      <input id="codeInput" type="number" placeholder="Kodu gir..." style="width:100%;padding:9px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:14px;text-align:center;margin-bottom:8px;">
+      <button id="btnSubmitCode" style="width:100%;padding:9px;border:none;border-radius:8px;background:#eab308;color:#0f172a;font-weight:900;cursor:pointer;">Giriş Yap</button>
+      <div id="codeErr" style="color:#f87171;font-size:11px;margin-top:6px;"></div>
+    </div>
+  </div>
+</div>
+
 <div id="errBox"></div>
 <canvas id="gameCanvas"></canvas>
 
@@ -438,7 +454,6 @@
   scene.background = new THREE.Color(0x182233);
   const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.35, 1600);
 
-  // Işık & Dinamik Gölge Sistemi
   const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3b4436, 1.05);
   scene.add(hemiLight);
   const sunLight = new THREE.DirectionalLight(0xfff5e0, 1.85);
@@ -487,7 +502,6 @@
     skyCache[key] = t; return t;
   }
 
-  // Sobel Normal Map & PBR Doku Yardımcıları
   function makeNormalCanvas(h, w, ht, strength, wrapX) {
     const c = document.createElement('canvas'); c.width = w; c.height = ht;
     const ctx = c.getContext('2d'), img = ctx.createImageData(w, ht), d = img.data;
@@ -810,7 +824,6 @@
   const concreteMat = new THREE.MeshStandardMaterial({ map: concretePBR.map, normalMap: concretePBR.normalMap, normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.88, metalness: 0.06 });
   const steelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.68 });
 
-  // --- WEB AUDIO 8 VİTES MOTOR SENTEZİ ---
   let audioCtx = null, engOsc1 = null, engOsc2 = null, engGain = null, engFilter = null, audioMuted = false;
   function initAudio() {
     if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {}); return; }
@@ -848,7 +861,6 @@
     } catch (e) {}
   }
 
-  // --- DETAYLI 3D F1 ARACI (Geliştirilmiş Versiyon) ---
   function createF1Car(spec, isPlayer) {
     const root = new THREE.Group();
     const chassis = new THREE.Group();
@@ -865,13 +877,11 @@
     const darkTireMat = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.92, metalness: 0.04 });
     const helmetMat = new THREE.MeshStandardMaterial({ color: spec.helmet || 0xfacc15, metalness: 0.4, roughness: 0.18 });
 
-    // İnceltilmiş taban (Floor) & Diffuser
     const floor = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.06, 3.85), carbonMat);
     floor.position.set(0, 0.14, -0.1); floor.castShadow = true; floor.receiveShadow = true; chassis.add(floor);
     const diff = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.16, 0.52), carbonMat);
     diff.position.set(0, 0.2, -2.18); diff.rotation.x = -0.28; chassis.add(diff);
 
-    // Yuvarlatılmış Monokok Gövde & Sivri Burun
     const tub = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 2.35, 16), bodyMat);
     tub.rotation.x = Math.PI / 2; tub.scale.set(0.95, 1, 0.68);
     tub.position.set(0, 0.42, 0.15); tub.castShadow = true; chassis.add(tub);
@@ -883,20 +893,18 @@
     const noseTip = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.36), accMat);
     noseTip.position.set(0, 0.21, 2.94); chassis.add(noseTip);
 
-    // Aerodinamik Yan Podlar (Sidepods) & Aynalar
     [-1, 1].forEach(s => {
       const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 1.92, 12), bodyMat);
       pod.rotation.x = Math.PI / 2; pod.scale.set(1.05, 1, 0.62);
       pod.position.set(s * 0.56, 0.35, -0.22); pod.castShadow = true; chassis.add(pod);
       const inlet = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.16, 0.12), carbonMat);
       inlet.position.set(s * 0.56, 0.39, 0.72); chassis.add(inlet);
-      const mirrorStem = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, 0.04), carbonMat);
-      mirrorStem.position.set(s * 0.46, 0.58, 0.68); chassis.add(mirrorStem);
+      const mirrorStem = new THREE.BoxGeometry(0.24, 0.03, 0.04);
+      const ms = new THREE.Mesh(mirrorStem, carbonMat); ms.position.set(s * 0.46, 0.58, 0.68); chassis.add(ms);
       const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.07, 0.1), accMat);
       mirror.position.set(s * 0.58, 0.6, 0.68); chassis.add(mirror);
     });
 
-    // Motor Kapağı, Airbox & Shark Fin
     const engCover = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.3, 1.65, 12), primMat);
     engCover.rotation.x = Math.PI / 2 - 0.14; engCover.scale.set(0.75, 1, 1.15);
     engCover.position.set(0, 0.62, -0.92); engCover.castShadow = true; chassis.add(engCover);
@@ -907,7 +915,6 @@
     const fin = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.38, 1.25), accMat);
     fin.position.set(0, 0.8, -1.2); fin.castShadow = true; chassis.add(fin);
 
-    // Kokpit, Kask & Halo
     const cockpit = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.72), carbonMat);
     cockpit.position.set(0, 0.58, 0.25); chassis.add(cockpit);
     const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.165, 16, 12), helmetMat);
@@ -919,7 +926,6 @@
     const haloArch = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.028, 8, 18, Math.PI), carbonMat);
     haloArch.position.set(0, 0.78, 0.28); haloArch.rotation.x = Math.PI / 2; haloArch.rotation.z = Math.PI; chassis.add(haloArch);
 
-    // Ön & Arka Kanat
     const fwMain = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.05, 0.44), carbonMat);
     fwMain.position.set(0, 0.15, 2.86); fwMain.castShadow = true; chassis.add(fwMain);
     const fwFlap = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.04, 0.2), accMat);
@@ -947,7 +953,6 @@
     const rainLight = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.15, 0.05), rainMat);
     rainLight.position.set(0, 0.27, -2.44); chassis.add(rainLight);
 
-    // Çift Taraflı Detaylı Lastikler
     const wheelTex = getTireSidewallTexture(spec.tireColor || 0xef4444);
     const rTex = getRimTexture(spec.rimColor || 0x384152);
     const wheelGeoF = new THREE.CylinderGeometry(0.35, 0.35, 0.34, 24);
@@ -973,7 +978,6 @@
       const tread = new THREE.Mesh(cfg.front ? wheelGeoF : wheelGeoR, darkTireMat);
       tread.rotation.z = Math.PI / 2; tread.castShadow = true; spin.add(tread);
 
-      // Hem dış hem iç yüze yanak ve jant
       [1, -1].forEach(face => {
         const sOff = (cfg.front ? 0.172 : 0.222) * face;
         const ry = face > 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -997,7 +1001,7 @@
 
     return { root, chassis, wheels, frontPivots, drsPivot, rainMat, cShadow };
   }
-   // --- SKID MARK & DUMAN INSTANCED POOLS ---
+
   const dummy = new THREE.Object3D();
   const skidMax = 600, smokeMax = 140;
   let skidInst = null, skidIdx = 0;
@@ -1024,7 +1028,7 @@
 
   function addSkid(x, y, z, yaw, scaleZ) {
     if (!skidInst) return;
-    dummy.position.set(x, y + 0.09, z);
+    dummy.position.set(x, y + 0.17, z);
     dummy.rotation.set(0, yaw, 0);
     dummy.scale.set(1, 1, scaleZ || 1.15);
     dummy.updateMatrix();
@@ -1036,7 +1040,7 @@
   function spawnSmoke(x, y, z, vx, vy, vz, scale) {
     if (!smokeInst) return;
     const p = smokePool[smokeIdx];
-    p.active = true; p.x = x; p.y = y + 0.35; p.z = z;
+    p.active = true; p.x = x; p.y = y + 0.4; p.z = z;
     p.vx = vx; p.vy = vy; p.vz = vz; p.life = 0; p.maxLife = 0.55 + Math.random() * 0.25; p.s = scale || 1;
     smokeIdx = (smokeIdx + 1) % smokeMax;
   }
@@ -1066,7 +1070,6 @@
     if (dirty) smokeInst.instanceMatrix.needsUpdate = true;
   }
 
-  // --- PİST, ARAZİ, TRİBÜN & TARAFTAR ---
   const worldGroup = new THREE.Group(); scene.add(worldGroup);
   const garageGroup = new THREE.Group(); scene.add(garageGroup);
   let trackData = null;
@@ -1168,7 +1171,7 @@
         const wz = cz - lx * Math.sin(yaw) + (sz - 0.2) * Math.cos(yaw);
         fanRecords.push({
           x: wx, y: cy + sy + 0.54, z: wz,
-          yaw: yaw, // DÜZELTİLDİ: piste bakıyor
+          yaw: yaw,
           phase: c * 0.42 + r * 0.25 + (cx * 0.02),
           hasFlag: Math.random() < 0.26,
           colIdx: (c + r + Math.abs(Math.round(cx))) % 8
@@ -1338,12 +1341,13 @@
       wR.push(sp.pos.clone().addScaledVector(sp.right, barOff));
     }
 
-    worldGroup.add(buildStripMesh(gL, gR, gravelMat, 0.1, 0.02, 'up'));
-    worldGroup.add(buildStripMesh(rL, rR, asphaltMat, 0.065, 0.06, 'up'));
-    worldGroup.add(buildStripMesh(kLo, kLi, kerbMat, 0.25, 0.085, 'up'));
-    worldGroup.add(buildStripMesh(kRi, kRo, kerbMat, 0.25, 0.085, 'up'));
-    worldGroup.add(buildWallMesh(wL, -1.2, 1.18, wallMat, 0.12));
-    worldGroup.add(buildWallMesh(wR, -1.2, 1.18, wallMat, 0.12));
+    // DÜZELTİLDİ: Asfalt ve kerb yükseklikleri zeminin üstüne çekildi
+    worldGroup.add(buildStripMesh(gL, gR, gravelMat, 0.1, 0.05, 'up'));
+    worldGroup.add(buildStripMesh(rL, rR, asphaltMat, 0.065, 0.14, 'up'));
+    worldGroup.add(buildStripMesh(kLo, kLi, kerbMat, 0.25, 0.16, 'up'));
+    worldGroup.add(buildStripMesh(kRi, kRo, kerbMat, 0.25, 0.16, 'up'));
+    worldGroup.add(buildWallMesh(wL, -1.2, 1.25, wallMat, 0.12));
+    worldGroup.add(buildWallMesh(wR, -1.2, 1.25, wallMat, 0.12));
 
     const s0 = samples[0], sYaw = Math.atan2(s0.tan.x, s0.tan.z);
     const finishLine = new THREE.Mesh(
@@ -1351,7 +1355,7 @@
       new THREE.MeshBasicMaterial({ map: finishTex, side: THREE.DoubleSide })
     );
     finishLine.rotation.x = -Math.PI / 2; finishLine.rotation.z = sYaw;
-    finishLine.position.set(s0.pos.x, s0.pos.y + 0.095, s0.pos.z);
+    finishLine.position.set(s0.pos.x, s0.pos.y + 0.175, s0.pos.z);
     worldGroup.add(finishLine);
 
     const gantry = new THREE.Group();
@@ -1376,7 +1380,7 @@
           [-2.0, -0.4, 0.6, 2.2].forEach(lat => {
             const decal = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 5.2), permSkidMat);
             decal.rotation.x = -Math.PI / 2; decal.rotation.z = -sy;
-            decal.position.set(sp.pos.x + sp.right.x * lat, sp.pos.y + 0.082, sp.pos.z + sp.right.z * lat);
+            decal.position.set(sp.pos.x + sp.right.x * lat, sp.pos.y + 0.16, sp.pos.z + sp.right.z * lat);
             worldGroup.add(decal);
           });
         }
@@ -1413,7 +1417,8 @@
         const px = sp.pos.x + sp.right.x * side * dist;
         const pz = sp.pos.z + sp.right.z * side * dist;
         if (safeFromTrack(px, pz, barOff + 6.5)) {
-          buildGrandstandAt(worldGroup, px, sp.pos.y, pz, yawBase + (side > 0 ? Math.PI / 2 : -Math.PI / 2), 36, 4 + (idxN % 2), padList);
+          // DÜZELTİLDİ: Koltuklar ve taraftarlar piste bakıyor
+          buildGrandstandAt(worldGroup, px, sp.pos.y, pz, yawBase + (side > 0 ? -Math.PI / 2 : Math.PI / 2), 36, 4 + (idxN % 2), padList);
           break;
         }
       }
@@ -1444,15 +1449,16 @@
           if (d2 < bestD2) { bestD2 = d2; bestI = ii; }
         }
         const d = Math.sqrt(bestD2);
-        const refY = samples[bestI].pos.y - 0.14;
-        if (d < corridor) {
+        // DÜZELTİLDİ: Asfaltın içinden çim çıkmasını önlemek için refY aşağı indirildi
+        const refY = samples[bestI].pos.y - 0.85;
+        if (d < corridor + 8) {
           yOut = refY; flatWeight = 1;
-        } else if (d < corridor + 45) {
-          const u = (d - corridor) / 45;
+        } else if (d < corridor + 55) {
+          const u = (d - (corridor + 8)) / 47;
           const smooth = u * u * (3 - 2 * u);
-          yOut = refY + (Math.max(refY, yOut + 3) - refY) * smooth;
+          yOut = refY + (Math.max(refY + 0.5, yOut + 3) - refY) * smooth;
         } else {
-          yOut = Math.max(0, yOut + 4) + (d - corridor - 45) * 0.08;
+          yOut = Math.max(0, yOut + 4) + (d - corridor - 55) * 0.08;
         }
       } else {
         const edgeD = Math.hypot(vx, vz) - 340;
@@ -1549,7 +1555,6 @@
     };
   }
 
-  // --- GARAJ SHOWROOM ---
   const raceCarsGroup = new THREE.Group();
   scene.add(raceCarsGroup);
   let garageCar = null, garageOrbit = 0.68, garagePitch = 0.24, dragActive = false, dragLastX = 0;
@@ -1590,7 +1595,6 @@
     garageGroup.add(garageCar.root);
   }
 
-  // --- YARIŞ DEĞİŞKENLERİ ---
   let mode = 'menu', camMode = 0, cars = [], playerCar = null;
   let raceTime = 0, countdownTimer = 0, countdownStep = 0, goHideTimer = 0;
   let animClock = 0, towerTimer = 0, prevTime = performance.now();
@@ -1807,7 +1811,7 @@
       const lat = (slot % 2 === 0) ? -3.4 : 3.4;
       const yaw = Math.atan2(sp.tan.x, sp.tan.z);
 
-      mesh.root.position.set(sp.pos.x + sp.right.x * lat, sp.pos.y + 0.06, sp.pos.z + sp.right.z * lat);
+      mesh.root.position.set(sp.pos.x + sp.right.x * lat, sp.pos.y + 0.14, sp.pos.z + sp.right.z * lat);
       mesh.root.rotation.set(0, yaw, 0);
 
       const car = {
@@ -2047,7 +2051,7 @@
         if (c.isPlayer) finishRace();
       }
 
-      c.mesh.root.position.set(c.x, aft.y + 0.06, c.z);
+      c.mesh.root.position.set(c.x, aft.y + 0.14, c.z);
       c.mesh.root.rotation.set(0, c.yaw, 0);
       c.mesh.chassis.rotation.z = -c.steer * 0.045 * Math.min(1, c.speed / 40);
       c.mesh.chassis.rotation.x = c.braking ? 0.03 : (throttle > 0 && drsOn ? -0.022 : 0);
@@ -2132,7 +2136,6 @@
     drawMinimap();
   }
 
-  // --- KAMERA & ANA DÖNGÜ ---
   const camTarget = new THREE.Vector3(), camGoal = new THREE.Vector3();
   function animate(now) {
     requestAnimationFrame(animate);
@@ -2171,7 +2174,6 @@
     renderer.render(scene, camera);
   }
 
-  // --- DOKUNMATİK, KLAVYE VE ARAYÜZ BAĞLANTILARI ---
   function bindTouch(id, key) {
     const el = document.getElementById(id);
     const activeIds = new Set();
@@ -2298,6 +2300,28 @@
     ['pointerup', 'pointercancel'].forEach(ev => el.addEventListener(ev, () => { dragging = false; }, true));
   });
   applyBtnLayout();
+
+  // --- KOD GİRİŞ EKRANI (1322 = SINIRSIZ PARA) ---
+  const codeGate = document.getElementById('codeGate');
+  document.getElementById('btnNoCode').onclick = () => {
+    codeGate.style.display = 'none';
+  };
+  document.getElementById('btnKnowCode').onclick = () => {
+    document.getElementById('codeChoices').style.display = 'none';
+    document.getElementById('codeInputWrap').style.display = 'block';
+    document.getElementById('codeInput').focus();
+  };
+  document.getElementById('btnSubmitCode').onclick = () => {
+    const val = document.getElementById('codeInput').value.trim();
+    if (val === '1322') {
+      save.coins = 999999999;
+      persist();
+      updateHeader();
+      codeGate.style.display = 'none';
+    } else {
+      document.getElementById('codeErr').textContent = 'Yanlış kod!';
+    }
+  };
 
   buildGarageShowroom();
   enterMenu();
